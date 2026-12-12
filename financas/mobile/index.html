@@ -113,4 +113,21 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error));
 }
 </script>
+<script>
+(function(){
+ const main=document.querySelector('.mobile-app .main');
+ const pages=['inicio','lancamentos','calendario','graficos','config'];
+ const titles=['Visão geral','Lançamentos','Calendário','Relatórios','Lembretes'];
+ let ticking=false;
+ main.addEventListener('scroll',function(){
+  if(ticking)return;ticking=true;
+  requestAnimationFrame(function(){
+   const index=Math.max(0,Math.min(pages.length-1,Math.round(main.scrollLeft/main.clientWidth)));
+   document.getElementById('pageTitle').textContent=titles[index];
+   if(pages[index]==='graficos')renderCharts();
+   ticking=false;
+  });
+ },{passive:true});
+})();
+</script>
 </body></html>
