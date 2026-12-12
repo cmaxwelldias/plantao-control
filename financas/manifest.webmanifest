@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Finanças — Controle pessoal",
+  "short_name": "Finanças",
+  "description": "Controle receitas, gastos, contas, parcelas e calendário financeiro.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f6fb",
+  "theme_color": "#123b5d",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
