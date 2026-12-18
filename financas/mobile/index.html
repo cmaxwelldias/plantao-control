@@ -401,4 +401,108 @@ window.showPage=function(p){
 };
 })();
 </script>
+
+<style id="financas-editor-universal-css">
+#financeToolbar{margin-left:auto;justify-content:flex-end;max-width:52%;gap:5px}
+#financeToolbar button{font-size:11px;padding:8px 9px;white-space:nowrap}
+.mobile-app .top{gap:8px;flex-wrap:wrap;align-items:center}
+.mobile-app .top>div:first-child{min-width:0;flex:1}
+body.finance-edit-mode [data-finance-text-edit="1"]{outline:1px dashed var(--blue);outline-offset:3px;cursor:text}
+body.finance-edit-mode [data-finance-movable="1"]{outline:1px dashed #16a085;outline-offset:2px;cursor:grab}
+body.finance-edit-mode [data-finance-movable="1"]:active{cursor:grabbing}
+body.finance-edit-mode [data-finance-movable="1"]::before{content:"↕ Mover";display:inline-block;font-size:10px;color:var(--blue);padding:2px 6px;border-radius:6px;background:var(--panel)}
+#financeEditHelp{position:fixed;z-index:999;bottom:12px;left:12px;right:12px;max-width:620px;margin:auto;padding:10px 13px;border-radius:12px;background:var(--nav);color:white;font-size:12px;box-shadow:0 5px 24px #0004}
+@media(max-width:600px){#financeToolbar{max-width:100%;width:100%;justify-content:flex-start}.mobile-app .top{min-height:145px}#financePageNav{top:145px}.mobile-app .main{padding-top:193px!important}.mobile-app .main>section[id^="page-"]{height:calc(100dvh - 193px)!important}}
+@media(min-width:601px){.mobile-app .top{min-height:104px}}
+</style>
+<script id="financas-editor-universal-v3">
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const EDIT_KEY="financas_custom_text_v1",ORDER_KEY="financas_custom_layout_v1";
+let enabled=false,dragged=null;
+const textStore=(()=>{try{return JSON.parse(localStorage.getItem(EDIT_KEY)||"{}")}catch(e){return {}}})();
+const layoutStore=(()=>{try{return JSON.parse(localStorage.getItem(ORDER_KEY)||"{}")}catch(e){return {}}})();
+function keyFor(el){
+ if(el.dataset.financeKey)return el.dataset.financeKey;
+ const base=el.id?"id:"+el.id:el.tagName.toLowerCase()+":"+((el.textContent||"").trim().slice(0,45).replace(/\s+/g," "));
+ let key=base||el.tagName.toLowerCase();
+ if(!el.id){let n=0,node=el;while(node.previousElementSibling){node=node.previousElementSibling;if(node.tagName===el.tagName)n++}key+=":"+n}
+ el.dataset.financeKey=key;return key;
+}
+function assignKeys(root){
+ root.querySelectorAll("h1,h2,h3,p,.muted,.mobile-section-label,.brand small,.pill,.swipe-hint,button").forEach(el=>{
+  if(el.closest(".finance-modal"))return;
+  const k=keyFor(el);
+  if(Object.prototype.hasOwnProperty.call(textStore,k)&&!el.isContentEditable)el.textContent=textStore[k];
+ });
+ root.querySelectorAll(".panel,.card,.grid2>section,.reserve-grid>section,#page-inicio>section,#page-lancamentos>div,#page-calendario>section,#page-graficos>section,#page-config>section,#page-reservas>section").forEach(el=>keyFor(el));
+}
+function persistLayout(parent){
+ const pk=keyFor(parent);
+ layoutStore[pk]=[...parent.children].filter(el=>el.dataset.financeKey).map(el=>el.dataset.financeKey);
+ localStorage.setItem(ORDER_KEY,JSON.stringify(layoutStore));
+}
+function restoreLayout(){
+ document.querySelectorAll(".grid2,.cards,.reserve-grid,#page-inicio,#page-lancamentos,#page-calendario,#page-graficos,#page-config,#page-reservas").forEach(parent=>{
+  const saved=layoutStore[keyFor(parent)];if(!Array.isArray(saved))return;
+  saved.forEach(k=>{const child=[...parent.children].find(el=>el.dataset.financeKey===k);if(child)parent.appendChild(child)});
+ });
+}
+function addHelp(){
+ let h=$("financeEditHelp");if(!h){h=document.createElement("div");h.id="financeEditHelp";document.body.appendChild(h)}
+ h.textContent="Edição ativada: toque em textos e títulos para alterar. Arraste cartões, painéis e áreas para reorganizar dentro da mesma seção. Campos e valores são editados diretamente nos formulários.";
+}
+function activate(){
+ enabled=true;document.body.classList.add("finance-edit-mode");
+ assignKeys(document);
+ document.querySelectorAll("h1,h2,h3,p,.muted,.mobile-section-label,.brand small,.pill,.swipe-hint,button").forEach(el=>{
+  if(el.closest(".finance-modal")||el.id==="financeEditButton"||el.id==="financeThemeButton")return;
+  el.dataset.financeTextEdit="1";el.contentEditable="true";el.spellcheck=false;
+  el.onblur=()=>{const k=keyFor(el);textStore[k]=el.textContent.trim();localStorage.setItem(EDIT_KEY,JSON.stringify(textStore))};
+ });
+ document.querySelectorAll(".panel,.card,.grid2>section,.reserve-grid>section,#page-inicio>section,#page-lancamentos>div,#page-calendario>section,#page-graficos>section,#page-config>section,#page-reservas>section").forEach(el=>{
+  if(el.closest("#financeToolbar")||el.id==="financeEditHelp")return;
+  el.dataset.financeMovable="1";el.draggable=true;
+  el.addEventListener("dragstart",onDragStart);el.addEventListener("dragover",onDragOver);el.addEventListener("dragleave",onDragLeave);el.addEventListener("drop",onDrop);
+ });
+ addHelp();
+ const b=$("financeEditButton");if(b)b.textContent="Concluir edição";
+}
+function deactivate(){
+ enabled=false;document.body.classList.remove("finance-edit-mode");
+ document.querySelectorAll("[data-finance-text-edit]").forEach(el=>{el.contentEditable="false";delete el.dataset.financeTextEdit;el.onblur=null});
+ document.querySelectorAll("[data-finance-movable]").forEach(el=>{el.draggable=false;delete el.dataset.financeMovable;el.removeEventListener("dragstart",onDragStart);el.removeEventListener("dragover",onDragOver);el.removeEventListener("dragleave",onDragLeave);el.removeEventListener("drop",onDrop)});
+ $("financeEditHelp")?.remove();const b=$("financeEditButton");if(b)b.textContent="✎ Editar tela";
+}
+function onDragStart(e){
+ if(!enabled)return;e.stopPropagation();dragged=e.currentTarget;
+ try{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",keyFor(dragged))}catch(_){}
+}
+function onDragOver(e){if(enabled&&dragged&&dragged!==e.currentTarget&&dragged.parentElement===e.currentTarget.parentElement){e.preventDefault();e.stopPropagation();e.currentTarget.classList.add("finance-drop-target")}}
+function onDragLeave(e){e.currentTarget.classList.remove("finance-drop-target")}
+function onDrop(e){
+ if(!enabled||!dragged)return;const target=e.currentTarget;
+ if(target===dragged||target.parentElement!==dragged.parentElement)return;
+ e.preventDefault();e.stopPropagation();target.classList.remove("finance-drop-target");
+ const parent=target.parentElement,rect=target.getBoundingClientRect();
+ if(e.clientY>rect.top+rect.height/2||e.clientX>rect.left+rect.width/2)target.after(dragged);else target.before(dragged);
+ persistLayout(parent);dragged=null;
+}
+function themeButton(){
+ const b=$("financeThemeButton");if(!b)return;
+ const theme=localStorage.getItem("financas_theme_v1")||"light";
+ document.body.classList.toggle("theme-dark",theme==="dark");
+ b.textContent=theme==="dark"?"☀️ Modo diurno":"🌙 Modo noturno";
+ b.onclick=()=>{const next=document.body.classList.contains("theme-dark")?"light":"dark";document.body.classList.toggle("theme-dark",next==="dark");localStorage.setItem("financas_theme_v1",next);b.textContent=next==="dark"?"☀️ Modo diurno":"🌙 Modo noturno"};
+}
+function editButton(){
+ const b=$("financeEditButton");if(!b)return;
+ b.onclick=()=>enabled?deactivate():activate();
+}
+assignKeys(document);restoreLayout();themeButton();editButton();
+window.addEventListener("storage",e=>{if(e.key==="financas_theme_v1")themeButton()});
+})();
+</script>
+
 </body></html>
