@@ -130,4 +130,112 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
  },{passive:true});
 })();
 </script>
+
+<style>
+#page-reservas .reserve-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#page-reservas .reserve-grid .panel{min-width:0}
+#page-reservas .reserve-chart{height:245px;width:100%}
+#page-reservas .reserve-chart canvas{width:100%;height:100%}
+#page-reservas .allocation-row{display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;margin:10px 0}
+#page-reservas .allocation-row input{width:100%}
+#page-reservas .risk-pill{display:inline-block;border-radius:20px;padding:4px 9px;font-size:12px;background:#edf2f8}
+#page-reservas .risk-low{background:#e6f7f1;color:#087a55}
+#page-reservas .risk-mid{background:#fff4df;color:#986000}
+#page-reservas .risk-high{background:#fff0f1;color:#b42332}
+@media(max-width:600px){#page-reservas .reserve-grid{grid-template-columns:1fr}#page-reservas .allocation-row{grid-template-columns:1fr 82px}}
+</style>
+<script>
+(function(){
+const main=document.querySelector('.mobile-app .main');
+if(!main||document.getElementById('page-reservas'))return;
+const section=document.createElement('section');
+section.id='page-reservas';
+section.innerHTML=`
+<div class="mobile-section-label">Reservas e planejamento</div>
+<section class="panel">
+ <div class="panelhead"><h2>Como distribuir sua renda</h2><span class="pill">Modelo ajustável</span></div>
+ <p class="muted">Use a distribuição como ponto de partida. O orçamento precisa refletir suas contas, dívidas, dependentes e estabilidade da renda. Ajuste os percentuais para totalizar 100%.</p>
+ <div id="reserveAllocations"></div>
+ <div class="actions" style="justify-content:space-between"><b>Total: <span id="reservePercentTotal">100%</span></b><button id="reserveReset" type="button">Restaurar sugestão</button></div>
+ <div id="reserveAllocationWarning" class="muted"></div>
+ <div class="reserve-chart"><canvas id="reservePie"></canvas></div>
+ <div class="muted">Sugestão inicial: 50% despesas essenciais, 30% desejos/lazer e 20% objetivos financeiros (reserva e investimentos). Se houver dívidas caras, priorize renegociá-las. A reserva de emergência deve crescer até cobrir alguns meses de despesas essenciais.</div>
+</section>
+<div class="reserve-grid">
+ <section class="panel">
+  <div class="panelhead"><h2>Acompanhamento mensal</h2><input class="field" style="max-width:150px" type="month" id="reserveMonth"></div>
+  <div id="reserveMonthSummary"></div>
+  <div class="reserve-chart"><canvas id="reserveMonthChart"></canvas></div>
+ </section>
+ <section class="panel">
+  <div class="panelhead"><h2>Acumulado</h2><select class="field" id="reservePeriod" style="max-width:140px"><option value="year">Ano atual</option><option value="all">Todo o histórico</option></select></div>
+  <div id="reserveAccumulated"></div>
+  <div class="reserve-chart"><canvas id="reserveYearChart"></canvas></div>
+ </section>
+</div>
+<section class="panel">
+ <h2>Meta da reserva de emergência</h2>
+ <p class="muted">Calcule a meta com base nas despesas essenciais, não em uma porcentagem fixa do salário. Como referência, simule de 3 a 6 meses; rendas instáveis podem exigir mais.</p>
+ <div class="formrow"><label>Despesas essenciais por mês<input class="field" id="reserveEssentials" type="number" min="0" step="0.01" placeholder="Ex.: 2500"></label><label>Meses de cobertura<select class="field" id="reserveMonths"><option value="3">3 meses</option><option value="6" selected>6 meses</option><option value="9">9 meses</option><option value="12">12 meses</option></select></label><label>Já guardado<input class="field" id="reserveSaved" type="number" min="0" step="0.01" placeholder="0,00"></label></div>
+ <div id="reserveGoalResult" class="metric blue">Meta: —</div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Onde investir: opções para estudar</h2><span class="pill">Sem promessa de retorno</span></div>
+ <div class="reserve-grid">
+  <div><b>Tesouro Selic</b><p class="muted">Renda fixa pública, baixa oscilação relativa e liquidez diária conforme regras operacionais. Pode servir à reserva, observando horário de resgate, impostos e taxas.</p><span class="risk-pill risk-low">Risco baixo relativo</span></div>
+  <div><b>CDB com liquidez diária</b><p class="muted">Verifique emissor, percentual do CDI, prazo de resgate e cobertura do FGC. A cobertura tem limites e condições; não elimina risco nem garante resgate imediato.</p><span class="risk-pill risk-low">Risco depende do banco</span></div>
+  <div><b>Tesouro IPCA+</b><p class="muted">Pode proteger poder de compra se mantido até o vencimento. O preço oscila antes disso; resgatar antecipadamente pode gerar perda.</p><span class="risk-pill risk-mid">Risco de mercado</span></div>
+  <div><b>Fundos, ações e ETFs</b><p class="muted">Podem diversificar objetivos de médio/longo prazo, mas os preços oscilam e podem cair bastante. Não são apropriados para dinheiro que precisa estar disponível em emergência.</p><span class="risk-pill risk-high">Risco médio/alto</span></div>
+ </div>
+ <p class="muted">Antes de investir, quite ou renegocie dívidas com juros altos, mantenha a reserva líquida e compare custos, tributação, prazo e risco. Confirme sempre as condições vigentes no banco/corretora e nos documentos oficiais.</p>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Simulador de ganhos e perdas</h2><span class="pill">Cenários hipotéticos</span></div>
+ <p class="muted">Informe o valor, prazo e taxas anuais hipotéticas. O simulador mostra cenários negativo, base e positivo, com aportes mensais opcionais. Não é previsão nem cotação em tempo real; perdas podem superar o cenário ilustrativo.</p>
+ <div class="formrow">
+  <label>Valor inicial (R$)<input class="field" id="simPrincipal" type="number" min="0" step="0.01" value="1000"></label>
+  <label>Aporte mensal (R$)<input class="field" id="simMonthly" type="number" min="0" step="0.01" value="100"></label>
+  <label>Prazo<select class="field" id="simYears"><option value="1">1 ano</option><option value="2">2 anos</option><option value="3" selected>3 anos</option><option value="5">5 anos</option><option value="10">10 anos</option></select></label>
+  <label>Tipo de cenário<select class="field" id="simProfile"><option value="fixed">Renda fixa conservadora</option><option value="balanced">Diversificado moderado</option><option value="variable">Renda variável (volátil)</option><option value="custom">Personalizar taxas</option></select></label>
+  <label>Taxa anual negativa (%)<input class="field" id="simDown" type="number" step="0.1" value="-5"></label>
+  <label>Taxa anual base (%)<input class="field" id="simBase" type="number" step="0.1" value="10"></label>
+  <label>Taxa anual positiva (%)<input class="field" id="simUp" type="number" step="0.1" value="15"></label>
+ </div>
+ <div class="actions"><button class="primary" id="simulateButton" type="button">Simular resultados</button></div>
+ <div id="simulationResults" style="margin-top:14px"></div>
+ <p class="muted">Valores brutos aproximados, sem descontar IR, IOF, taxas, inflação ou eventuais custos. Em renda fixa, o retorno depende do produto e das taxas contratadas; em renda variável, o resultado real não é limitado aos três cenários exibidos.</p>
+</section>
+<p class="foot">Conteúdo educativo. Não constitui recomendação individual nem garantia de rentabilidade.</p>
+`;
+main.appendChild(section);
+const KEY='financas_reservas_v1';
+const defaults=[{name:'Despesas essenciais',pct:50,color:'#2563eb'},{name:'Desejos e lazer',pct:30,color:'#f59e0b'},{name:'Reserva de emergência',pct:10,color:'#0f9d70'},{name:'Investimentos e metas',pct:10,color:'#8b5cf6'}];
+let allocation=loadAllocation();
+function loadAllocation(){try{let x=JSON.parse(localStorage.getItem(KEY));return Array.isArray(x)&&x.length===4?x:defaults.map(x=>({...x}))}catch(e){return defaults.map(x=>({...x}))}}
+function saveAllocation(){localStorage.setItem(KEY,JSON.stringify(allocation))}
+const $=id=>document.getElementById(id);
+const br=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fmt=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+function monthOf(s){return (s||'').slice(0,7)}
+function incomeFor(k){return (data.incomes||[]).filter(x=>x.status==='paid'&&monthOf(x.date)===k).reduce((s,x)=>s+Number(x.amount||0),0)}
+function totalForYear(y){return (data.incomes||[]).filter(x=>x.status==='paid'&&String(x.date).slice(0,4)===String(y)).reduce((s,x)=>s+Number(x.amount||0),0)}
+function drawDonut(canvas,values,labels){if(!canvas)return;let r=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(280,r.width),h=245;canvas.width=w*d;canvas.height=h*d;let c=canvas.getContext('2d');c.scale(d,d);let sum=values.reduce((a,b)=>a+b,0),a=-Math.PI/2,cx=w/2,cy=105,rad=76;const colors=allocation.map(x=>x.color);if(!sum){c.fillStyle='#718096';c.fillText('Sem valores para exibir',20,30);return}values.forEach((v,i)=>{let end=a+v/sum*Math.PI*2;c.beginPath();c.arc(cx,cy,rad,a,end);c.arc(cx,cy,rad-28,end,a,true);c.closePath();c.fillStyle=colors[i%colors.length];c.fill();a=end});c.font='12px system-ui';c.textAlign='center';c.fillStyle='#172235';c.fillText(br(sum),cx,cy+4);c.textAlign='left';labels.forEach((l,i)=>{let x=12+(i%2)*(w/2),y=205+Math.floor(i/2)*18;c.fillStyle=colors[i%colors.length];c.fillRect(x,y-9,9,9);c.fillStyle='#526174';c.fillText(l.slice(0,22),x+14,y)})}
+function renderAlloc(){ $('reserveAllocations').innerHTML=allocation.map((x,i)=>'<div class="allocation-row"><label>'+x.name+'</label><input class="field" data-alloc="'+i+'" type="number" min="0" max="100" step="1" value="'+x.pct+'"></div>').join('');let total=allocation.reduce((s,x)=>s+Number(x.pct||0),0);$('reservePercentTotal').textContent=fmt(total);$('reserveAllocationWarning').textContent=Math.abs(total-100)<.001?'Distribuição totaliza 100%.':'Ajuste os percentuais: o total deve ser 100%.';drawDonut($('reservePie'),allocation.map(x=>Number(x.pct)),allocation.map(x=>x.name));}
+$('reserveAllocations').addEventListener('change',e=>{let i=e.target.dataset.alloc;if(i===undefined)return;allocation[+i].pct=Math.max(0,Math.min(100,Number(e.target.value)||0));saveAllocation();renderAlloc()});
+$('reserveReset').onclick=()=>{allocation=defaults.map(x=>({...x}));saveAllocation();renderAlloc()};
+function renderReserveHistory(){let k=$('reserveMonth').value||new Date().toISOString().slice(0,7),income=incomeFor(k),values=allocation.map(x=>income*Number(x.pct)/100);$('reserveMonthSummary').innerHTML='<div class="metric">'+br(income)+'</div><div class="muted">Entradas recebidas no mês selecionado</div>'+allocation.map((x,i)=>'<div class="actions" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>'+x.name+' ('+fmt(x.pct)+')</span><b>'+br(values[i])+'</b></div>').join('');drawDonut($('reserveMonthChart'),values,allocation.map(x=>x.name));let y=Number(k.slice(0,4)),all=$('reservePeriod').value==='all',incomeTotal=all?(data.incomes||[]).filter(x=>x.status==='paid').reduce((s,x)=>s+Number(x.amount||0),0):totalForYear(y);$('reserveAccumulated').innerHTML='<div class="metric">'+br(incomeTotal)+'</div><div class="muted">'+(all?'Entradas recebidas em todo o histórico':'Entradas recebidas em '+y)+'</div>'+allocation.map(x=>'<div class="actions" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>'+x.name+'</span><b>'+br(incomeTotal*Number(x.pct)/100)+'</b></div>').join('');let months=Array.from({length:12},(_,i)=>{let key=y+'-'+String(i+1).padStart(2,'0');return {label:String(i+1).padStart(2,'0'),v:incomeFor(key)}});drawBarsSimple($('reserveYearChart'),months);}
+function drawBarsSimple(canvas,items){let r=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(280,r.width),h=245;canvas.width=w*d;canvas.height=h*d;let c=canvas.getContext('2d');c.scale(d,d);let max=Math.max(1,...items.map(x=>x.v)),bw=(w-36)/items.length;c.font='10px system-ui';items.forEach((x,i)=>{let bh=x.v/max*175;c.fillStyle='#2563eb';c.fillRect(20+i*bw,190-bh,Math.max(5,bw-5),bh);c.fillStyle='#718096';c.fillText(x.label,20+i*bw,208)})}
+$('reserveMonth').value=new Date().toISOString().slice(0,7);$('reserveMonth').onchange=renderReserveHistory;$('reservePeriod').onchange=renderReserveHistory;
+function goal(){let essential=Number($('reserveEssentials').value)||0,months=Number($('reserveMonths').value)||6,saved=Number($('reserveSaved').value)||0,target=essential*months;$('reserveGoalResult').textContent='Meta: '+br(target)+' · Falta: '+br(Math.max(0,target-saved))}
+['reserveEssentials','reserveMonths','reserveSaved'].forEach(id=>$(id).addEventListener('input',goal));
+const profiles={fixed:[-1,9,11],balanced:[-15,8,18],variable:[-35,10,30]};
+$('simProfile').onchange=()=>{let v=profiles[$('simProfile').value];if(v){$('simDown').value=v[0];$('simBase').value=v[1];$('simUp').value=v[2]}};
+function project(p,m,years,rate){let n=years*12,r=Math.pow(1+rate/100,1/12)-1,v=p;for(let i=0;i<n;i++)v=v*(1+r)+m;return v}
+function simulate(){let p=Math.max(0,Number($('simPrincipal').value)||0),m=Math.max(0,Number($('simMonthly').value)||0),y=Number($('simYears').value),rates=[$('simDown').valueAsNumber,$('simBase').valueAsNumber,$('simUp').valueAsNumber];if(rates.some(x=>!Number.isFinite(x)||x<=-100)){alert('Informe taxas anuais válidas (maiores que -100%).');return}if(!(rates[0]<=rates[1]&&rates[1]<=rates[2])){alert('Organize as taxas: negativa ≤ base ≤ positiva.');return}let invested=p+m*y*12,results=rates.map((r,i)=>({rate:r,value:project(p,m,y,r),gain:project(p,m,y,r)-invested,label:['Negativo','Base','Positivo'][i]}));$('simulationResults').innerHTML='<div class="reserve-grid">'+results.map((x,i)=>'<div class="card"><div class="muted">'+x.label+' · '+fmt(x.rate)+' a.a.</div><div class="metric '+(x.gain<0?'negative':'positive')+'">'+br(x.value)+'</div><div class="muted">'+(x.gain>=0?'Ganho':'Perda')+' estimado: '+br(x.gain)+'</div></div>').join('')+'</div><p><b>Total aportado:</b> '+br(invested)+'</p><p class="muted">Diferença nominal versus aportes. Não inclui impostos, taxas nem inflação.</p>'}
+$('simulateButton').onclick=simulate;renderAlloc();renderReserveHistory();goal();simulate();
+const mainEl=document.querySelector('.mobile-app .main');let timer;mainEl.addEventListener('scroll',()=>{clearTimeout(timer);timer=setTimeout(()=>{let idx=Math.round(mainEl.scrollLeft/mainEl.clientWidth);if(idx>=5)$('pageTitle').textContent='Reservas';},60)},{passive:true});
+window.addEventListener('resize',()=>{renderAlloc();renderReserveHistory()});
+const origRenderAll=window.renderAll;if(typeof origRenderAll==='function'){window.renderAll=function(){origRenderAll();renderReserveHistory()}};
+})();
+</script>
 </body></html>
