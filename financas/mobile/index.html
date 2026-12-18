@@ -644,13 +644,14 @@ function pageOrderSave(){
  const foot=main.querySelector(".foot");if(foot)main.appendChild(foot);
 }
 function isMovable(el){
- if(!el||el===document.body||el===document.documentElement||el.closest("#financeToolbar,#financePageNav,.finance-modal,.finance-modal-backdrop,#financeEditHelp"))return false;
+ if(el&&el.matches("#financePageNav button[data-finance-page]"))return true;
+ if(!el||el===document.body||el===document.documentElement||el.closest("#financeToolbar,.finance-modal,.finance-modal-backdrop,#financeEditHelp"))return false;
  if(el.matches("input,textarea,select,option,canvas,svg,button,a,form"))return false;
  return el.matches(".card,.panel,.grid2,.cards,.reserve-grid,section,.mobile-section-label,h1,h2,h3,p,.muted,.chartwrap,.calendar,.table,.legend,.monthbar,[data-finance-movable='1']");
 }
 function prepareAreas(){
  const selectors=".mobile-app .main>section[id^='page-'] .card,.mobile-app .main>section[id^='page-'] .panel,.mobile-app .main>section[id^='page-'] .grid2,.mobile-app .main>section[id^='page-'] .cards,.mobile-app .main>section[id^='page-'] .reserve-grid,.mobile-app .main>section[id^='page-'] .mobile-section-label,.mobile-app .main>section[id^='page-'] .chartwrap,.mobile-app .main>section[id^='page-'] .calendar,.mobile-app .main>section[id^='page-'] .legend,.mobile-app .main>section[id^='page-'] h2,.mobile-app .main>section[id^='page-'] h3";
- document.querySelectorAll(selectors).forEach(el=>{if(!el.dataset.financeMovable)el.dataset.financeMovable="1"});
+ document.querySelectorAll(selectors+",.mobile-app .main>section[id^=page-] > *,.mobile-app .main>section[id^=page-] .panel > *,.mobile-app .main>section[id^=page-] .card > *").forEach(el=>{if(!el.dataset.financeMovable)el.dataset.financeMovable="1"});
 }
 function placeBefore(target,x,y){
  if(!moving||!target||target===moving||target.parentElement!==moving.parentElement)return;
@@ -658,7 +659,7 @@ function placeBefore(target,x,y){
  if(after)target.after(moving);else target.before(moving);
 }
 function finishMove(){
- if(moving){const parent=moving.parentElement;if(parent){const key=parent.id||parent.className||parent.tagName;const ids=[...parent.children].map((el,i)=>el.dataset.financeLayoutId||(el.dataset.financeLayoutId=(el.id||el.className?.toString().split(" ")[0]||el.tagName)+"_"+i));try{localStorage.setItem("financas_layout_v5_"+key,JSON.stringify(ids))}catch(e){}}moving.classList.remove("finance-move-active");if(moving.matches("#page-inicio,#page-lancamentos,#page-calendario,#page-graficos,#page-config,#page-reservas"))pageOrderSave()}
+ if(moving){const parent=moving.parentElement;if(parent){const key=parent.id||parent.className||parent.tagName;const ids=[...parent.children].map((el,i)=>el.dataset.financeLayoutId||(el.dataset.financeLayoutId=(el.id||el.className?.toString().split(" ")[0]||el.tagName)+"_"+i));try{localStorage.setItem("financas_layout_v5_"+key,JSON.stringify(ids))}catch(e){}}moving.classList.remove("finance-move-active");if(parent&&parent.id==="financePageNav")pageOrderSave();else if(moving.matches("#page-inicio,#page-lancamentos,#page-calendario,#page-graficos,#page-config,#page-reservas"))pageOrderSave()}
  document.querySelectorAll(".finance-move-over").forEach(el=>el.classList.remove("finance-move-over"));moving=null;active=false;clearTimeout(hold);
 }
 document.addEventListener("touchstart",e=>{
