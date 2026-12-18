@@ -520,8 +520,8 @@ window.addEventListener("storage",e=>{if(e.key==="financas_theme_v1")themeButton
 const $=id=>document.getElementById(id);
 function setIconButtons(){
  const edit=$("financeEditButton"),theme=$("financeThemeButton");
- if(edit){edit.textContent="✎";edit.title="Editar layout e textos";edit.setAttribute("aria-label","Editar layout e textos");}
- if(theme){const dark=document.body.classList.contains("theme-dark");theme.textContent=dark?"☀":"☾";theme.title=dark?"Ativar modo diurno":"Ativar modo noturno";theme.setAttribute("aria-label",theme.title);}
+ if(edit){if(edit.textContent!=="✎")edit.textContent="✎";edit.title="Editar layout e textos";edit.setAttribute("aria-label","Editar layout e textos");}
+ if(theme){const dark=document.body.classList.contains("theme-dark"),symbol=dark?"☀":"☾";if(theme.textContent!==symbol)theme.textContent=symbol;theme.title=dark?"Ativar modo diurno":"Ativar modo noturno";theme.setAttribute("aria-label",theme.title);}
 }
 const oldTheme=window.applyTheme;
 if(typeof oldTheme==="function"){
