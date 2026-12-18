@@ -592,3 +592,100 @@ observer.observe(document.body,{childList:true,subtree:true});
 </script>
 
 </body></html>
+
+<style id="financas-layout-final-v5">
+#financePageNav{box-sizing:border-box;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 10px!important;overflow:visible!important;align-items:stretch}
+#financePageNav button{box-sizing:border-box;min-width:0!important;width:100%;min-height:42px!important;padding:7px 5px!important;white-space:normal!important;display:flex;align-items:center;justify-content:center;gap:5px;font-size:clamp(11px,2.8vw,14px)!important;line-height:1.15;text-align:center;border-radius:10px}
+#financePageNav button .nav-emoji{font-size:17px;flex:0 0 auto}
+#financePageNav button .nav-label{display:inline;overflow-wrap:anywhere}
+#financeToolbar{gap:6px!important}
+#financeToolbar button{width:40px!important;height:40px!important;min-width:40px!important;padding:0!important;font-size:21px!important}
+@media(max-width:600px){
+ #financePageNav{top:108px!important;left:0;right:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .mobile-app .top{min-height:108px!important;padding:9px 12px!important;align-items:center}
+ .mobile-app .top h1{font-size:19px!important}
+ .mobile-app .main{padding-top:210px!important}
+ .mobile-app .main>section[id^="page-"]{height:calc(100dvh - 210px)!important;scroll-margin-top:210px!important}
+}
+@media(max-width:360px){#financePageNav button{font-size:11px!important;gap:3px;padding:6px 3px!important}#financePageNav button .nav-emoji{font-size:15px}}
+@media(orientation:landscape) and (max-height:520px){
+ #financePageNav{grid-template-columns:repeat(6,minmax(0,1fr));top:82px!important;padding:4px 8px!important}
+ #financePageNav button{min-height:36px!important;font-size:11px!important}
+ .mobile-app .top{min-height:82px!important;padding:6px 10px!important}
+ .mobile-app .main{padding-top:130px!important}
+ .mobile-app .main>section[id^="page-"]{height:calc(100dvh - 130px)!important}
+}
+.finance-move-active{outline:2px solid var(--blue)!important;outline-offset:2px;opacity:.72}
+.finance-move-over{outline:2px dashed #16a085!important;outline-offset:2px}
+body.finance-edit-mode [data-finance-movable="1"]{cursor:grab;touch-action:pan-y}
+</style>
+<script id="financas-layout-final-v5">
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const pageIds=["inicio","lancamentos","calendario","graficos","config","reservas"];
+const pageInfo={inicio:["🏠","Início"],lancamentos:["💳","Lançamentos"],calendario:["📅","Calendário"],graficos:["📊","Relatórios"],config:["🔔","Lembretes"],reservas:["🎯","Reservas"]};
+let moving=null,hold=null,active=false,startX=0,startY=0;
+function iconButtons(){
+ const edit=$("financeEditButton"),theme=$("financeThemeButton");
+ if(edit){edit.textContent=document.body.classList.contains("finance-edit-mode")?"✓":"✎";edit.title="Personalizar e mover áreas";edit.setAttribute("aria-label","Personalizar e mover áreas")}
+ if(theme){const dark=document.body.classList.contains("theme-dark");theme.textContent=dark?"☀":"☾";theme.title=dark?"Ativar tema claro":"Ativar tema escuro";theme.setAttribute("aria-label",theme.title)}
+}
+function navLabels(){
+ const nav=$("financePageNav");if(!nav)return;
+ nav.querySelectorAll("button[data-finance-page]").forEach(b=>{const info=pageInfo[b.dataset.financePage];if(!info)return;if(b.dataset.navLabel!==info[1]){b.innerHTML='<span class="nav-emoji" aria-hidden="true">'+info[0]+'</span><span class="nav-label">'+info[1]+'</span>';b.dataset.navLabel=info[1]}});
+}
+function pageOrderSave(){
+ const nav=$("financePageNav");let order=nav?[...nav.querySelectorAll("button[data-finance-page]")].map(b=>b.dataset.financePage):pageIds.slice();
+ order=order.filter(p=>pageIds.includes(p));pageIds.forEach(p=>{if(!order.includes(p))order.push(p)});
+ localStorage.setItem("financas_page_order_v1",JSON.stringify(order));
+ const main=document.querySelector(".mobile-app .main");if(!main)return;
+ order.forEach(p=>{const section=$("page-"+p);if(section)main.appendChild(section)});
+ const foot=main.querySelector(".foot");if(foot)main.appendChild(foot);
+}
+function isMovable(el){
+ if(!el||el===document.body||el===document.documentElement||el.closest("#financeToolbar,#financePageNav,.finance-modal,.finance-modal-backdrop,#financeEditHelp"))return false;
+ if(el.matches("input,textarea,select,option,canvas,svg,button,a,form"))return false;
+ return el.matches(".card,.panel,.grid2,.cards,.reserve-grid,section,.mobile-section-label,h1,h2,h3,p,.muted,.chartwrap,.calendar,.table,.legend,.monthbar,[data-finance-movable='1']");
+}
+function prepareAreas(){
+ const selectors=".mobile-app .main>section[id^='page-'] .card,.mobile-app .main>section[id^='page-'] .panel,.mobile-app .main>section[id^='page-'] .grid2,.mobile-app .main>section[id^='page-'] .cards,.mobile-app .main>section[id^='page-'] .reserve-grid,.mobile-app .main>section[id^='page-'] .mobile-section-label,.mobile-app .main>section[id^='page-'] .chartwrap,.mobile-app .main>section[id^='page-'] .calendar,.mobile-app .main>section[id^='page-'] .legend,.mobile-app .main>section[id^='page-'] h2,.mobile-app .main>section[id^='page-'] h3";
+ document.querySelectorAll(selectors).forEach(el=>{if(!el.dataset.financeMovable)el.dataset.financeMovable="1"});
+}
+function placeBefore(target,x,y){
+ if(!moving||!target||target===moving||target.parentElement!==moving.parentElement)return;
+ const r=target.getBoundingClientRect();const after=y>r.top+r.height/2;
+ if(after)target.after(moving);else target.before(moving);
+}
+function finishMove(){
+ if(moving){const parent=moving.parentElement;if(parent){const key=parent.id||parent.className||parent.tagName;const ids=[...parent.children].map((el,i)=>el.dataset.financeLayoutId||(el.dataset.financeLayoutId=(el.id||el.className?.toString().split(" ")[0]||el.tagName)+"_"+i));try{localStorage.setItem("financas_layout_v5_"+key,JSON.stringify(ids))}catch(e){}}moving.classList.remove("finance-move-active");if(moving.matches("#page-inicio,#page-lancamentos,#page-calendario,#page-graficos,#page-config,#page-reservas"))pageOrderSave()}
+ document.querySelectorAll(".finance-move-over").forEach(el=>el.classList.remove("finance-move-over"));moving=null;active=false;clearTimeout(hold);
+}
+document.addEventListener("touchstart",e=>{
+ if(!document.body.classList.contains("finance-edit-mode"))return;
+ const t=e.target.closest("[data-finance-movable='1']");if(!t||!isMovable(t))return;
+ moving=t;active=false;startX=e.touches[0].clientX;startY=e.touches[0].clientY;
+ hold=setTimeout(()=>{if(!moving)return;active=true;moving.classList.add("finance-move-active");if(navigator.vibrate)navigator.vibrate(25)},480);
+},{capture:true,passive:true});
+document.addEventListener("touchmove",e=>{
+ if(!moving)return;const touch=e.touches[0];
+ if(!active){if(Math.abs(touch.clientX-startX)+Math.abs(touch.clientY-startY)>12){clearTimeout(hold);moving=null}return}
+ e.preventDefault();const under=document.elementFromPoint(touch.clientX,touch.clientY)?.closest("[data-finance-movable='1']");
+ if(under&&under!==moving&&under.parentElement===moving.parentElement){under.classList.add("finance-move-over");placeBefore(under,touch.clientX,touch.clientY)}else document.querySelectorAll(".finance-move-over").forEach(el=>el.classList.remove("finance-move-over"));
+},{capture:true,passive:false});
+document.addEventListener("touchend",()=>{if(moving&&active)finishMove();else{clearTimeout(hold);moving=null;active=false}},{capture:true,passive:true});
+document.addEventListener("touchcancel",()=>{if(moving&&active)finishMove();else{clearTimeout(hold);moving=null;active=false}},{capture:true,passive:true});
+document.addEventListener("dragstart",e=>{if(!document.body.classList.contains("finance-edit-mode"))return;const el=e.target.closest("[data-finance-movable='1']");if(!el||!isMovable(el))return;moving=el;e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain","move")}catch(_){}el.classList.add("finance-move-active")});
+document.addEventListener("dragover",e=>{if(!moving)return;const target=e.target.closest("[data-finance-movable='1']");if(target&&target!==moving&&target.parentElement===moving.parentElement){e.preventDefault();placeBefore(target,e.clientX,e.clientY)}});
+document.addEventListener("drop",e=>{if(moving){e.preventDefault();finishMove()}});
+document.addEventListener("dragend",finishMove);
+document.addEventListener("click",e=>{
+ const navBtn=e.target.closest("#financePageNav button[data-finance-page]");
+ if(navBtn&&document.body.classList.contains("finance-edit-mode")){e.preventDefault();e.stopImmediatePropagation()}
+ if(e.target.closest("#financeEditButton"))setTimeout(()=>{prepareAreas();navLabels();iconButtons()},20);
+ if(e.target.closest("#financeThemeButton"))setTimeout(iconButtons,20);
+},true);
+const obs=new MutationObserver(()=>{navLabels();iconButtons();prepareAreas()});
+prepareAreas();navLabels();iconButtons();obs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
+})();
+</script>
