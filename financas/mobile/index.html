@@ -238,4 +238,145 @@ window.addEventListener('resize',()=>{renderAlloc();renderReserveHistory()});
 const origRenderAll=window.renderAll;if(typeof origRenderAll==='function'){window.renderAll=function(){origRenderAll();renderReserveHistory()}};
 })();
 </script>
+
+<style id="financas-personalizacao">
+:root{--bg:#f3f6fb;--panel:#fff;--ink:#172235;--muted:#718096;--line:#e6ebf2;--blue:#2563eb;--nav:#101827;--shadow:0 8px 28px #15243b0d}
+body.theme-dark{--bg:#0b1220;--panel:#131e30;--ink:#e8eef8;--muted:#a2b0c4;--line:#29374c;--blue:#79a7ff;--nav:#080e18;--shadow:0 8px 28px #0005;color-scheme:dark}
+body.theme-dark .field,body.theme-dark input,body.theme-dark select,body.theme-dark textarea{background:#0d1727;color:var(--ink);border-color:var(--line)}
+body.theme-dark .day{background:#111d2e;color:var(--ink)}
+body.theme-dark button{background:#23334c;color:#e8eef8}
+body.theme-dark button.primary{background:#315fae;color:white}
+body.theme-dark .status.paid{background:#123b32;color:#8ce0c1}
+body.theme-dark .status.debt{background:#48232c;color:#ffb5bd}
+body.theme-dark .pill{background:#26354a;color:#d2dced}
+body.theme-dark .mobile-app .top{background:rgba(11,18,32,.96)}
+body.theme-dark .collapse{background:#26354a;color:#d2dced}
+#financeToolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#financeToolbar button{padding:8px 10px;font-size:12px}
+#financePageNav{position:fixed;z-index:49;top:103px;left:0;right:0;display:flex;gap:6px;overflow-x:auto;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line);scrollbar-width:none}
+#financePageNav button{flex:0 0 auto;font-size:12px;padding:8px 11px;white-space:nowrap}
+#financePageNav button.active{background:var(--blue);color:#fff}
+.mobile-app .main{padding-top:151px}
+.mobile-app .main>section[id^="page-"]{height:calc(100dvh - 151px);scroll-margin-top:151px}
+.finance-modal-backdrop{position:fixed;inset:0;background:#0009;z-index:1000;display:flex;align-items:center;justify-content:center;padding:14px}
+.finance-modal{width:min(560px,100%);max-height:90dvh;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 20px 70px #0005}
+.finance-modal h2{margin:0 0 14px}.finance-modal label{display:block;font-size:13px;color:var(--muted);margin:9px 0 4px}.finance-modal .field{margin-bottom:5px}.finance-modal .actions{margin-top:14px}
+.finance-event-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.finance-event-actions button{font-size:11px;padding:6px 8px;min-height:32px}
+.finance-draggable{cursor:grab;touch-action:pan-y}
+.finance-drop-target{outline:2px dashed var(--blue);outline-offset:-3px}
+.finance-editable{outline:1px dashed var(--blue);outline-offset:2px;border-radius:4px}
+#page-reservas .field{color:var(--ink)}
+@media(max-width:600px){#financePageNav{top:103px}.mobile-app .main{padding-top:151px}.mobile-app .main>section[id^="page-"]{height:calc(100dvh - 151px)}}
+</style>
+<script id="financas-interacoes-v2">
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const main=document.querySelector(".mobile-app .main");
+if(!main||$("financas-interacoes-v2-ready"))return;
+const ready=document.createElement("i");ready.id="financas-interacoes-v2-ready";ready.hidden=true;document.body.appendChild(ready);
+let editMode=false,draggedPage=null,draggedRecord=null;
+const pageIds=["inicio","lancamentos","calendario","graficos","config","reservas"];
+const pageNames={inicio:"Início",lancamentos:"Lançamentos",calendario:"Calendário",graficos:"Relatórios",config:"Lembretes",reservas:"Reservas"};
+let pageOrder=(()=>{try{const a=JSON.parse(localStorage.getItem("financas_page_order_v1"));return Array.isArray(a)?pageIds.filter(x=>a.includes(x)).concat(pageIds.filter(x=>!a.includes(x))):pageIds.slice()}catch(e){return pageIds.slice()}})();
+function applyTheme(theme){document.body.classList.toggle("theme-dark",theme==="dark");localStorage.setItem("financas_theme_v1",theme);const b=$("financeThemeButton");if(b)b.textContent=theme==="dark"?"☀️ Modo diurno":"🌙 Modo noturno"}
+function addToolbar(){
+ const top=document.querySelector(".mobile-app .top");if(!top)return;
+ const actions=document.createElement("div");actions.id="financeToolbar";
+ actions.innerHTML='<button type="button" id="financeThemeButton">🌙 Modo noturno</button><button type="button" id="financeEditButton">✎ Editar tela</button>';
+ top.appendChild(actions);
+ $("financeThemeButton").onclick=()=>applyTheme(document.body.classList.contains("theme-dark")?"light":"dark");
+ $("financeEditButton").onclick=()=>{editMode=!editMode;$("financeEditButton").textContent=editMode?"Concluir edição":"✎ Editar tela";document.body.classList.toggle("finance-edit-mode",editMode);renderPageNav();alert(editMode?"Modo de organização ativado. Arraste as abas para reorganizar.":"Organização concluída.")};
+ applyTheme(localStorage.getItem("financas_theme_v1")||"light");
+}
+function renderPageNav(){
+ let nav=$("financePageNav");if(!nav){nav=document.createElement("nav");nav.id="financePageNav";document.body.appendChild(nav)}
+ nav.innerHTML=pageOrder.map(p=>'<button type="button" data-finance-page="'+p+'" draggable="'+editMode+'">'+pageNames[p]+'</button>').join("");
+ nav.querySelectorAll("button").forEach(btn=>{
+  btn.onclick=()=>{if(editMode)return;const p=btn.dataset.financePage;const el=$("page-"+p);if(el){el.scrollIntoView({behavior:"smooth",block:"start",inline:"start"});setActivePage(p)}};
+  btn.ondragstart=e=>{if(!editMode){e.preventDefault();return}draggedPage=btn.dataset.financePage;e.dataTransfer.setData("text/plain",draggedPage)};
+  btn.ondragover=e=>{if(editMode){e.preventDefault();btn.classList.add("finance-drop-target")}};
+  btn.ondragleave=()=>btn.classList.remove("finance-drop-target");
+  btn.ondrop=e=>{e.preventDefault();btn.classList.remove("finance-drop-target");if(!editMode||!draggedPage||draggedPage===btn.dataset.financePage)return;const from=pageOrder.indexOf(draggedPage),to=pageOrder.indexOf(btn.dataset.financePage);pageOrder.splice(from,1);pageOrder.splice(to,0,draggedPage);localStorage.setItem("financas_page_order_v1",JSON.stringify(pageOrder));pageOrder.forEach(p=>{const el=$("page-"+p);if(el)main.appendChild(el)});renderPageNav();draggedPage=null};
+ });
+}
+function setActivePage(p){document.querySelectorAll("#financePageNav button").forEach(b=>b.classList.toggle("active",b.dataset.financePage===p));if($("pageTitle"))$("pageTitle").textContent=pageNames[p]||p}
+function record(type,id){const arr=type==="expense"?data.expenses:data.incomes;return arr.find(x=>String(x.id)===String(id))}
+function modal(title,html,onSave){
+ const old=$("financeModalBackdrop");if(old)old.remove();
+ const back=document.createElement("div");back.id="financeModalBackdrop";back.className="finance-modal-backdrop";
+ back.innerHTML='<div class="finance-modal" role="dialog" aria-modal="true"><div class="panelhead"><h2>'+title+'</h2><button type="button" id="financeModalClose">✕</button></div><div id="financeModalBody">'+html+'</div></div>';
+ document.body.appendChild(back);$("financeModalClose").onclick=()=>back.remove();back.addEventListener("click",e=>{if(e.target===back)back.remove()});
+ $("financeModalSave")?.addEventListener("click",()=>onSave(back));
+ return back;
+}
+function editor(type,id,duplicate){
+ const x=record(type,id);if(!x)return;
+ const expense=type==="expense";
+ const fields=expense?
+ '<label>Descrição</label><input class="field" id="fmName" value="'+esc(x.name)+'" required><label>Valor (R$)</label><input class="field" id="fmAmount" type="number" min="0.01" step=".01" value="'+Number(x.amount)+'" required><label>Data</label><input class="field" id="fmDate" type="date" value="'+x.date+'" required><label>Categoria</label><input class="field" id="fmCategory" value="'+esc(x.category||"Outros")+'"><label>Status</label><select class="field" id="fmStatus"><option value="pending">Pendente</option><option value="paid">Pago</option></select><label>Identificação da parcela</label><input class="field" id="fmInstallment" value="'+esc(x.installment||"")+'" placeholder="Opcional">'
+ :'<label>Descrição / origem</label><input class="field" id="fmName" value="'+esc(x.name)+'" required><label>Valor (R$)</label><input class="field" id="fmAmount" type="number" min="0.01" step=".01" value="'+Number(x.amount)+'" required><label>Data</label><input class="field" id="fmDate" type="date" value="'+x.date+'" required><label>Status</label><select class="field" id="fmStatus"><option value="paid">Recebido</option><option value="pending">A receber</option></select>';
+ const back=modal(duplicate?"Duplicar lançamento":"Editar lançamento",fields+'<div class="actions"><button type="button" class="primary" id="financeModalSave">'+(duplicate?"Criar cópia":"Salvar alterações")+'</button><button type="button" id="financeModalCancel">Cancelar</button></div>',b=>{
+  const name=$("fmName").value.trim(),amount=Number($("fmAmount").value),date=$("fmDate").value,status=$("fmStatus").value;
+  if(!name||!Number.isFinite(amount)||amount<=0||!date){alert("Preencha descrição, valor e data corretamente.");return}
+  if(duplicate){const copy={...x,id:uid(),name,amount,date,status};if(expense){copy.category=$("fmCategory").value.trim()||"Outros";copy.installment=$("fmInstallment").value.trim()||null;copy.group=null}data[expense?"expenses":"incomes"].push(copy)}
+  else{x.name=name;x.amount=amount;x.date=date;x.status=status;if(expense){x.category=$("fmCategory").value.trim()||"Outros";x.installment=$("fmInstallment").value.trim()||null}}
+  b.remove();save();
+ });
+ $("fmStatus").value=x.status|| (expense?"pending":"paid");
+ $("financeModalCancel").onclick=()=>back.remove();
+}
+function attachRowActions(type){
+ const root=$(type==="expense"?"expenseList":"incomeList");if(!root)return;
+ const arr=(type==="expense"?data.expenses:data.incomes).slice().sort((a,b)=>a.date.localeCompare(b.date));
+ const rows=[...root.querySelectorAll("tbody tr")];
+ rows.forEach((tr,i)=>{const x=arr[i];if(!x)return;const cell=tr.lastElementChild;if(!cell||cell.querySelector("[data-finance-edit]"))return;
+ const box=cell.querySelector(".actions")||cell;const edit=document.createElement("button");edit.type="button";edit.textContent="Editar";edit.dataset.financeEdit="1";edit.onclick=()=>editor(type,x.id,false);
+ const copy=document.createElement("button");copy.type="button";copy.textContent="Duplicar";copy.onclick=()=>editor(type,x.id,true);
+ box.append(edit,copy);
+ });
+}
+const oldRenderExpenses=window.renderExpenses,oldRenderIncomes=window.renderIncomes;
+if(typeof oldRenderExpenses==="function")window.renderExpenses=function(){oldRenderExpenses();attachRowActions("expense")};
+if(typeof oldRenderIncomes==="function")window.renderIncomes=function(){oldRenderIncomes();attachRowActions("income")};
+function openDay(key){
+ const items=data.expenses.filter(x=>x.date===key).map(x=>({type:"expense",item:x})).concat(data.incomes.filter(x=>x.date===key).map(x=>({type:"income",item:x})));
+ const html=items.length?items.map(({type,item})=>'<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>'+esc(item.name)+'</b><div class="muted">'+(type==="expense"?"Gasto":"Entrada")+' · '+money(item.amount)+' · '+(item.status==="paid"?(type==="expense"?"Pago":"Recebido"):(type==="expense"?"Pendente":"A receber"))+'</div><div class="finance-event-actions"><button type="button" data-action="edit" data-type="'+type+'" data-id="'+item.id+'">Editar</button><button type="button" data-action="copy" data-type="'+type+'" data-id="'+item.id+'">Duplicar</button><button type="button" data-action="move" data-type="'+type+'" data-id="'+item.id+'">Mudar data</button></div></div>').join(""):'<p class="muted">Nenhum lançamento nesta data.</p>';
+ const back=modal("Lançamentos de "+dateOnly(key).toLocaleDateString("pt-BR"),html+'<div class="actions"><button type="button" id="financeDayNewExpense">＋ Novo gasto nesta data</button><button type="button" id="financeDayNewIncome">＋ Nova entrada nesta data</button></div>');
+ back.querySelectorAll("[data-action]").forEach(btn=>btn.onclick=()=>{const t=btn.dataset.type,id=btn.dataset.id,act=btn.dataset.action;back.remove();if(act==="edit")editor(t,id,false);else if(act==="copy")editor(t,id,true);else moveRecord(t,id)});
+ $("financeDayNewExpense").onclick=()=>{back.remove();$("expenseDue").value=key;showPage("lancamentos");$("expenseName").focus()};
+ $("financeDayNewIncome").onclick=()=>{back.remove();$("incomeDate").value=key;showPage("lancamentos");$("incomeName").focus()};
+}
+function moveRecord(type,id){const x=record(type,id);if(!x)return;const back=modal("Mover lançamento",'<label>Nova data</label><input class="field" type="date" id="fmMoveDate" value="'+x.date+'"><div class="actions"><button type="button" class="primary" id="financeModalSave">Mover</button></div>',b=>{const v=$("fmMoveDate").value;if(!v){alert("Escolha uma data.");return}x.date=v;b.remove();save()})}
+window.selectCalendarDay=openDay;
+const oldCalendar=window.renderCalendar;
+if(typeof oldCalendar==="function")window.renderCalendar=function(){
+ oldCalendar();
+ const cal=$("calendar");if(!cal)return;
+ const days=[...cal.querySelectorAll(".day")];
+ days.forEach(btn=>{
+  const m=(btn.getAttribute("onclick")||"").match(/selectCalendarDay\\('([^']+)'\\)/);if(!m)return;const key=m[1];
+  btn.addEventListener("dragover",e=>{if(draggedRecord){e.preventDefault();btn.classList.add("finance-drop-target")}});
+  btn.addEventListener("dragleave",()=>btn.classList.remove("finance-drop-target"));
+  btn.addEventListener("drop",e=>{e.preventDefault();btn.classList.remove("finance-drop-target");if(!draggedRecord)return;const x=record(draggedRecord.type,draggedRecord.id);if(x){x.date=key;save()}draggedRecord=null});
+  const items=data.expenses.filter(x=>x.date===key).map(x=>({type:"expense",item:x})).concat(data.incomes.filter(x=>x.date===key).map(x=>({type:"income",item:x})));
+  btn.querySelectorAll(".event").forEach((ev,i)=>{const entry=items[i];if(!entry)return;ev.draggable=true;ev.classList.add("finance-draggable");ev.title="Arraste para outro dia ou toque no dia para editar";ev.addEventListener("dragstart",e=>{draggedRecord={type:entry.type,id:entry.item.id};e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",entry.item.name)});});
+ });
+ const details=$("calendarDetails");if(details){details.querySelectorAll(".actions").forEach(row=>{const label=row.querySelector("span");if(!label)return;row.style.cursor="pointer";row.title="Toque para abrir e editar";row.onclick=()=>{const txt=label.textContent;const item=[...data.expenses,...data.incomes].find(x=>txt.includes(x.name)&&txt.includes(dateOnly(x.date).toLocaleDateString("pt-BR")));if(item)editor(data.expenses.includes(item)?"expense":"income",item.id,false)}})}
+};
+window.changeMonth=window.changeMonth;
+function installPageObserver(){
+ const observer=new MutationObserver(()=>{const sections=pageOrder.map(p=>$("page-"+p)).filter(Boolean);sections.forEach(s=>{if(s.parentElement===main){} });});
+ observer.observe(main,{childList:true});
+}
+addToolbar();renderPageNav();installPageObserver();
+if(typeof window.renderExpenses==="function")window.renderExpenses();
+if(typeof window.renderIncomes==="function")window.renderIncomes();
+if(typeof window.renderCalendar==="function")window.renderCalendar();
+const originalScroll=main.onscroll;
+main.addEventListener("scroll",()=>{let best=null,dist=Infinity;pageOrder.forEach(p=>{const el=$("page-"+p);if(!el)return;const d=Math.abs(el.getBoundingClientRect().left);if(d<dist){dist=d;best=p}});if(best)setActivePage(best)},{passive:true});
+})();
+</script>
+
 </body></html>
