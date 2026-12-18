@@ -329,7 +329,7 @@ function editor(type,id,duplicate){
 }
 function attachRowActions(type){
  const root=$(type==="expense"?"expenseList":"incomeList");if(!root)return;
- const arr=(type==="expense"?data.expenses:data.incomes).slice().sort((a,b)=>a.date.localeCompare(b.date));
+ const q=type==="expense"?(($("expenseFilter")?.value||"").toLowerCase()):"";const status=type==="expense"?($("expenseStatusFilter")?.value||"all"):"all";const arr=(type==="expense"?data.expenses:data.incomes).filter(x=>(type!=="expense"||((x.name||"").toLowerCase().includes(q)||(x.category||"").toLowerCase().includes(q)))&&(status==="all"||x.status===status)).slice().sort((a,b)=>a.date.localeCompare(b.date));
  const rows=[...root.querySelectorAll("tbody tr")];
  rows.forEach((tr,i)=>{const x=arr[i];if(!x)return;const cell=tr.lastElementChild;if(!cell||cell.querySelector("[data-finance-edit]"))return;
  const box=cell.querySelector(".actions")||cell;const edit=document.createElement("button");edit.type="button";edit.textContent="Editar";edit.dataset.financeEdit="1";edit.onclick=()=>editor(type,x.id,false);
@@ -379,4 +379,26 @@ main.addEventListener("scroll",()=>{let best=null,dist=Infinity;pageOrder.forEac
 })();
 </script>
 
+
+<script id="financas-navigation-fix">
+(function(){
+const main=document.querySelector(".mobile-app .main");
+if(!main)return;
+const ids=["inicio","lancamentos","calendario","graficos","config","reservas"];
+let order;try{order=JSON.parse(localStorage.getItem("financas_page_order_v1"))}catch(e){}
+if(Array.isArray(order)){
+ order=order.filter(x=>ids.includes(x)).concat(ids.filter(x=>!order.includes(x)));
+ order.forEach(p=>{const el=document.getElementById("page-"+p);if(el)main.appendChild(el)});
+ const foot=main.querySelector(".foot");if(foot)main.appendChild(foot);
+}
+window.showPage=function(p){
+ const el=document.getElementById("page-"+p);if(!el)return;
+ el.scrollIntoView({behavior:"smooth",block:"start",inline:"start"});
+ const names={inicio:"Início",lancamentos:"Lançamentos",calendario:"Calendário",graficos:"Relatórios",config:"Lembretes",reservas:"Reservas"};
+ const title=document.getElementById("pageTitle");if(title)title.textContent=names[p]||p;
+ document.querySelectorAll("#financePageNav button").forEach(b=>b.classList.toggle("active",b.dataset.financePage===p));
+ if(p==="graficos"&&typeof renderCharts==="function")renderCharts();
+};
+})();
+</script>
 </body></html>
