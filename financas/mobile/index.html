@@ -651,7 +651,7 @@ function isMovable(el){
 }
 function prepareAreas(){
  const selectors=".mobile-app .main>section[id^='page-'] .card,.mobile-app .main>section[id^='page-'] .panel,.mobile-app .main>section[id^='page-'] .grid2,.mobile-app .main>section[id^='page-'] .cards,.mobile-app .main>section[id^='page-'] .reserve-grid,.mobile-app .main>section[id^='page-'] .mobile-section-label,.mobile-app .main>section[id^='page-'] .chartwrap,.mobile-app .main>section[id^='page-'] .calendar,.mobile-app .main>section[id^='page-'] .legend,.mobile-app .main>section[id^='page-'] h2,.mobile-app .main>section[id^='page-'] h3";
- document.querySelectorAll(selectors+",.mobile-app .main>section[id^=page-] > *,.mobile-app .main>section[id^=page-] .panel > *,.mobile-app .main>section[id^=page-] .card > *").forEach(el=>{if(!el.dataset.financeMovable)el.dataset.financeMovable="1"});
+ document.querySelectorAll(selectors+",.mobile-app .main>section[id^='page-'] > *,.mobile-app .main>section[id^='page-'] .panel > *,.mobile-app .main>section[id^='page-'] .card > *").forEach(el=>{if(!el.dataset.financeMovable)el.dataset.financeMovable="1"});
 }
 function placeBefore(target,x,y){
  if(!moving||!target||target===moving||target.parentElement!==moving.parentElement)return;
